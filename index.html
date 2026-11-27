@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Generator Soal & Form</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Mammoth.js untuk membaca file Word (.docx) langsung di browser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .spinner {
+      border: 2.5px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top: 2.5px solid #ffffff;
+      width: 16px;
+      height: 16px;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 max-w-sm">
+    <div id="toastInner" class="px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white flex items-center gap-2.5"></div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          GF
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 leading-tight">Generator Soal & Form</h1>
+          <p class="text-xs text-slate-500">Konversi Dokumen Word (.docx) & AI ke Google Form Kuis Otomatis</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="badgeCount" class="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
+          0 Soal Siap
+        </span>
+        <span id="badgePoints" class="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
+          Total: 0 Poin
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Kolom Kiri: Sumber Soal (Word / AI) -->
+    <section class="lg:col-span-5 space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Tab Switcher -->
+        <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50/70">
+          <button id="tabBtnWord" onclick="switchTab('word')"
+            class="py-3.5 px-4 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 bg-white transition">
+            1. Dari Word / Teks
+          </button>
+          <button id="tabBtnAi" onclick="switchTab('ai')"
+            class="py-3.5 px-4 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+            2. Susun dengan AI
+          </button>
+        </div>
+
+        <!-- Panel 1: Word / Teks -->
+        <div id="panelWord" class="p-5 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Unggah File Word (.docx)
+            </label>
+            <label class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:bg-indigo-50/40 hover:border-indigo-400 transition">
+              <div class="text-center px-4">
+                <p class="text-sm font-medium text-slate-700" id="fileLabel">Klik untuk pilih file .docx</p>
+                <p class="text-xs text-slate-400 mt-1">Otomatis mengekstrak nomor soal, opsi A-E, dan Kunci</p>
+              </div>
+              <input id="docxInput" type="file" accept=".docx" class="hidden" onchange="handleDocxUpload(event)">
+            </label>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Atau Tempel Teks Soal
+            </label>
+            <button type="button" onclick="loadSampleText()" class="text-xs text-indigo-600 hover:underline font-medium">
+              Isi Contoh Format
+            </button>
+          </div>
+
+          <textarea id="rawQuestionText" rows="10"
+            class="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono leading-relaxed focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+            placeholder="1. Perangkat keras jaringan yang berfungsi menghubungkan dua jaringan berbeda adalah...&#10;A. Switch&#10;B. Router&#10;C. Hub&#10;D. Access Point&#10;Kunci: B&#10;Poin: 20"></textarea>
+
+          <div class="flex gap-2">
+            <button type="button" onclick="parseRawTextToQuestions(false)"
+              class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+              Proses ke Daftar Soal
+            </button>
+            <button type="button" onclick="parseRawTextToQuestions(true)"
+              class="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition"
+              title="Tambahkan ke daftar soal yang sudah ada">
+              + Gabung
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel 2: Generator AI -->
+        <div id="panelAi" class="p-5 space-y-4 hidden">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-amber-800">Gemini API Key</span>
+              <span id="apiKeyStatusBadge" class="text-[11px] text-amber-700">Belum tersimpan</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="geminiApiKey" type="password" placeholder="AIzaSy..."
+                class="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <button type="button" id="btnSaveKey" onclick="saveApiKey()"
+                class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition">
+                Simpan
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Mata Pelajaran</label>
+              <input id="aiSubject" type="text" value="Informatika"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Jenjang / Kelas</label>
+              <input id="aiGrade" type="text" value="SMA Kelas X"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Topik / Materi Pokok *</label>
+            <textarea id="aiTopic" rows="2" placeholder="Contoh: Algoritma Pemrograman Dasar, Percabangan, dan Perulangan"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Tipe Soal</label>
+              <select id="aiType" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                <option value="MC">Pilihan Ganda (PG)</option>
+                <option value="CHECKBOX">PG Kompleks (Multi Jawaban)</option>
+                <option value="ESSAY">Uraian / Esai</option>
+                <option value="MIXED">Campuran (PG + PGK + Uraian)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Tingkat Kesulitan</label>
+              <select id="aiDifficulty" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                <option value="Mudah (LOTS)">Mudah (LOTS)</option>
+                <option value="Sedang (MOTS)" selected>Sedang (MOTS)</option>
+                <option value="Sulit / Penalaran (HOTS)">Sulit / HOTS</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Jumlah Soal</label>
+              <input id="aiCount" type="number" min="1" max="25" value="5"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Poin per Soal</label>
+              <input id="aiPoints" type="number" min="1" max="100" value="20"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+          </div>
+
+          <button type="button" id="btnGenerateAi" onclick="runAiGenerator()"
+            class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition">
+            <span>Buat Soal dengan AI</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pengaturan Ekspor Google Form -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <h2 class="text-sm font-bold text-slate-900">Pengaturan Google Form</h2>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Judul Formulir / Ujian</label>
+          <input id="formTitle" type="text" value="Asesmen Formatif Informatika"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Deskripsi / Petunjuk Pengerjaan</label>
+          <textarea id="formDesc" rows="2"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">Bacalah setiap pertanyaan dengan saksama sebelum memilih atau menuliskan jawaban.</textarea>
+        </div>
+        <div class="space-y-2 pt-1">
+          <label class="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+            <input id="optCollectIdentity" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+            <span>Sertakan kolom <b>Nama Lengkap & Kelas</b> di halaman awal</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+            <input id="optShuffle" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500">
+            <span>Acak urutan soal pada Google Form</span>
+          </label>
+        </div>
+        <button type="button" id="btnBuildForm" onclick="exportToGoogleForm()"
+          class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition">
+          <span>Generate Google Form Sekarang</span>
+        </button>
+
+        <!-- Hasil Link Form -->
+        <div id="resultBox" class="hidden p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2.5">
+          <p class="text-xs font-bold text-emerald-900" id="resultSummary">Google Form berhasil dibuat!</p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <a id="linkEditForm" href="#" target="_blank"
+              class="flex-1 text-center py-2 px-3 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-xs font-semibold hover:bg-emerald-100 transition">
+              Buka Editor Form
+            </a>
+            <a id="linkPublicForm" href="#" target="_blank"
+              class="flex-1 text-center py-2 px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition">
+              Buka Link Siswa
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kolom Kanan: Pratinjau & Editor Soal -->
+    <section class="lg:col-span-7 space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Pratinjau & Editor Soal</h2>
+            <p class="text-xs text-slate-500">Klik opsi jawaban untuk menandai kunci jawaban benar.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="addEmptyQuestion()"
+              class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+              + Tambah Manual
+            </button>
+            <button type="button" onclick="clearAllQuestions()"
+              class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+              Bersihkan
+            </button>
+          </div>
+        </div>
+
+        <div id="questionList" class="mt-4 space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+          <div class="text-center py-14 text-slate-400">
+            <p class="text-sm font-medium">Belum ada daftar soal</p>
+            <p class="text-xs mt-1">Unggah file Word (.docx), tempel teks soal, atau gunakan AI di panel kiri.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let questionsState = [];
+
+    window.addEventListener('DOMContentLoaded', () => {
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res && res.hasKey) {
+            document.getElementById('apiKeyStatusBadge').textContent = 'Tersimpan (' + res.maskedKey + ')';
+          }
+        })
+        .getSavedApiKeyStatus();
+    });
+
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toastInner');
+      const colors = {
+        success: 'bg-emerald-600',
+        error: 'bg-rose-600',
+        info: 'bg-slate-800'
+      };
+      inner.className = `px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white flex items-center gap-2.5 ${colors[type] || colors.info}`;
+      inner.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+
+    function setButtonLoading(btnId, isLoading, defaultLabel, loadingLabel) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      btn.disabled = isLoading;
+      if (isLoading) {
+        btn.classList.add('opacity-75', 'cursor-not-allowed');
+        btn.innerHTML = `<span class="spinner"></span><span>${loadingLabel}</span>`;
+      } else {
+        btn.classList.remove('opacity-75', 'cursor-not-allowed');
+        btn.innerHTML = `<span>${defaultLabel}</span>`;
+      }
+    }
+
+    function switchTab(tab) {
+      const isWord = tab === 'word';
+      document.getElementById('panelWord').classList.toggle('hidden', !isWord);
+      document.getElementById('panelAi').classList.toggle('hidden', isWord);
+
+      document.getElementById('tabBtnWord').className = isWord
+        ? 'py-3.5 px-4 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 bg-white transition'
+        : 'py-3.5 px-4 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+
+      document.getElementById('tabBtnAi').className = !isWord
+        ? 'py-3.5 px-4 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 bg-white transition'
+        : 'py-3.5 px-4 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+    }
+
+    function handleDocxUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      document.getElementById('fileLabel').textContent = 'Membaca: ' + file.name + '...';
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const arrayBuffer = e.target.result;
+        mammoth.extractRawText({ arrayBuffer: arrayBuffer })
+          .then(function(result) {
+            document.getElementById('rawQuestionText').value = result.value;
+            document.getElementById('fileLabel').textContent = 'File dimuat: ' + file.name;
+            parseRawTextToQuestions(false);
+          })
+          .catch(function(err) {
+            document.getElementById('fileLabel').textContent = 'Klik untuk pilih file .docx';
+            showToast('Gagal membaca file Word: ' + err.message, 'error');
+          });
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function loadSampleText() {
+      const sample = [
+        '1. Struktur data yang menerapkan prinsip LIFO (Last In, First Out) adalah...',
+        'A. Queue',
+        'B. Stack',
+        'C. Array',
+        'D. Linked List',
+        'E. Tree',
+        'Kunci: B',
+        'Poin: 25',
+        '',
+        '2. Manakah yang termasuk perangkat lunak sistem operasi? (Pilih lebih dari satu)',
+        'A. Linux Ubuntu',
+        'B. Microsoft Word',
+        'C. Windows 11',
+        'D. Google Chrome',
+        'E. macOS',
+        'Kunci: A, C, E',
+        'Poin: 35',
+        '',
+        '3. Jelaskan secara singkat perbedaan antara algoritma percabangan dan perulangan!',
+        'Kunci: Percabangan memilih jalur eksekusi berdasarkan kondisi, sedangkan perulangan menjalankan blok perintah berulang kali selama kondisi terpenuhi.',
+        'Poin: 40'
+      ].join('\n');
+      document.getElementById('rawQuestionText').value = sample;
+      showToast('Contoh format soal berhasil dimuat.', 'info');
+    }
+
+    function parseRawTextToQuestions(appendMode) {
+      const raw = document.getElementById('rawQuestionText').value.trim();
+      if (!raw) {
+        showToast('Teks soal masih kosong.', 'error');
+        return;
+      }
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      let current = null;
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+      const finalizeCurrent = () => {
+        if (!current || !current.question) return;
+        const optTexts = current.options.map(o => o.text);
+        let resolvedCorrect = [];
+
+        if (optTexts.length > 0) {
+          current.rawKeys.forEach(k => {
+            const upperKey = k.toUpperCase().replace(/[^A-F]/g, '');
+            const idx = letters.indexOf(upperKey);
+            if (upperKey.length === 1 && idx !== -1 && optTexts[idx]) {
+              resolvedCorrect.push(optTexts[idx]);
+            } else {
+              const matched = optTexts.find(t => t.toLowerCase() === k.toLowerCase());
+              if (matched) resolvedCorrect.push(matched);
+            }
+          });
+          if (resolvedCorrect.length === 0 && optTexts.length > 0) {
+            resolvedCorrect.push(optTexts[0]);
+          }
+        } else {
+          resolvedCorrect = current.rawKeys;
+        }
+
+        let qType = 'MC';
+        if (optTexts.length === 0) {
+          qType = 'ESSAY';
+        } else if (resolvedCorrect.length > 1) {
+          qType = 'CHECKBOX';
+        }
+
+        parsed.push({
+          id: 'q_' + Date.now() + '_' + parsed.length,
+          type: qType,
+          question: current.question,
+          options: optTexts,
+          correct: resolvedCorrect,
+          points: current.points > 0 ? current.points : 10
+        });
+      };
+
+      lines.forEach(line => {
+        // Deteksi nomor soal baru: "1. ..." atau "1) ..."
+        const qMatch = line.match(/^(\d+)[\.\)]\s*(.+)/);
+        // Deteksi opsi: "A. ..." atau "a) ..."
+        const optMatch = line.match(/^([A-Fa-f])[\.\)]\s*(.+)/);
+        // Deteksi kunci: "Kunci: A" / "Jawaban: A, C"
+        const keyMatch = line.match(/^(?:kunci|jawaban|kunci jawaban)\s*[:\-]\s*(.+)/i);
+        // Deteksi poin: "Poin: 20" / "Bobot: 20"
+        const pointMatch = line.match(/^(?:poin|bobot|skor)\s*[:\-]\s*(\d+)/i);
+
+        if (qMatch) {
+          finalizeCurrent();
+          current = {
+            question: qMatch[2].trim(),
+            options: [],
+            rawKeys: [],
+            points: 10
+          };
+        } else if (optMatch && current) {
+          current.options.push({
+            letter: optMatch[1].toUpperCase(),
+            text: optMatch[2].trim()
+          });
+        } else if (keyMatch && current) {
+          const parts = keyMatch[1].split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+          current.rawKeys.push(...parts);
+        } else if (pointMatch && current) {
+          current.points = Number(pointMatch[1]) || 10;
+        } else if (current) {
+          // Lanjutan baris pertanyaan atau opsi terakhir
+          if (current.options.length === 0 && current.rawKeys.length === 0) {
+            current.question += ' ' + line;
+          } else if (current.options.length > 0 && current.rawKeys.length === 0) {
+            current.options[current.options.length - 1].text += ' ' + line;
+          }
+        }
+      });
+
+      finalizeCurrent();
+
+      if (parsed.length === 0) {
+        showToast('Tidak ditemukan soal dengan format nomor (contoh: 1. Pertanyaan).', 'error');
+        return;
+      }
+
+      questionsState = appendMode ? [...questionsState, ...parsed] : parsed;
+      renderQuestions();
+      showToast(`${parsed.length} soal berhasil diproses.`, 'success');
+    }
+
+    function saveApiKey() {
+      const apiKey = document.getElementById('geminiApiKey').value.trim();
+      if (!apiKey) {
+        showToast('Isi API Key terlebih dahulu.', 'error');
+        return;
+      }
+      setButtonLoading('btnSaveKey', true, 'Simpan', 'Menyimpan...');
+      google.script.run
+        .withSuccessHandler((res) => {
+          setButtonLoading('btnSaveKey', false, 'Simpan', '');
+          document.getElementById('geminiApiKey').value = '';
+          document.getElementById('apiKeyStatusBadge').textContent = 'Tersimpan di akun';
+          showToast(res.message, 'success');
+        })
+        .withFailureHandler((err) => {
+          setButtonLoading('btnSaveKey', false, 'Simpan', '');
+          showToast(err.message, 'error');
+        })
+        .saveGeminiApiKey(apiKey);
+    }
+
+    function runAiGenerator() {
+      const params = {
+        apiKey: document.getElementById('geminiApiKey').value.trim(),
+        subject: document.getElementById('aiSubject').value.trim(),
+        grade: document.getElementById('aiGrade').value.trim(),
+        topic: document.getElementById('aiTopic').value.trim(),
+        questionType: document.getElementById('aiType').value,
+        difficulty: document.getElementById('aiDifficulty').value,
+        count: Number(document.getElementById('aiCount').value) || 5,
+        points: Number(document.getElementById('aiPoints').value) || 20
+      };
+
+      if (!params.topic) {
+        showToast('Masukkan topik atau materi pokok terlebih dahulu.', 'error');
+        return;
+      }
+
+      setButtonLoading('btnGenerateAi', true, 'Buat Soal dengan AI', 'Menyusun Soal AI...');
+      google.script.run
+        .withSuccessHandler((generated) => {
+          setButtonLoading('btnGenerateAi', false, 'Buat Soal dengan AI', '');
+          questionsState = generated;
+          document.getElementById('formTitle').value = `Asesmen ${params.subject} - ${params.topic}`;
+          renderQuestions();
+          showToast(`${generated.length} soal berhasil disusun oleh AI!`, 'success');
+        })
+        .withFailureHandler((err) => {
+          setButtonLoading('btnGenerateAi', false, 'Buat Soal dengan AI', '');
+          showToast(err.message, 'error');
+        })
+        .generateQuestionsWithAI(params);
+    }
+
+    function updateSummaryBadges() {
+      const totalQ = questionsState.length;
+      const totalPts = questionsState.reduce((acc, q) => acc + (Number(q.points) || 0), 0);
+      document.getElementById('badgeCount').textContent = `${totalQ} Soal Siap`;
+      document.getElementById('badgePoints').textContent = `Total: ${totalPts} Poin`;
+    }
+
+    function renderQuestions() {
+      updateSummaryBadges();
+      const container = document.getElementById('questionList');
+      if (questionsState.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-14 text-slate-400">
+            <p class="text-sm font-medium">Belum ada daftar soal</p>
+            <p class="text-xs mt-1">Unggah file Word (.docx), tempel teks soal, atau gunakan AI di panel kiri.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = questionsState.map((q, index) => {
+        const isEssay = q.type === 'ESSAY';
+        const optionsHtml = isEssay
+          ? `<div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Pedoman / Kunci Jawaban Uraian:</label>
+              <input type="text" value="${escapeHtml((q.correct || []).join('; '))}"
+                onchange="updateEssayKey(${index}, this.value)"
+                class="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>`
+          : `<div class="space-y-1.5">
+              ${q.options.map((opt, optIdx) => {
+                const isChecked = (q.correct || []).includes(opt);
+                return `
+                  <div class="flex items-center gap-2">
+                    <input type="${q.type === 'CHECKBOX' ? 'checkbox' : 'radio'}"
+                      name="correct_${index}" ${isChecked ? 'checked' : ''}
+                      onchange="toggleCorrectOption(${index}, ${optIdx})"
+                      class="text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                      title="Tandai sebagai kunci jawaban">
+                    <input type="text" value="${escapeHtml(opt)}"
+                      onchange="updateOptionText(${index}, ${optIdx}, this.value)"
+                      class="flex-1 rounded-lg border ${isChecked ? 'border-emerald-300 bg-emerald-50/50 font-medium' : 'border-slate-200'} px-2.5 py-1 text-xs focus:outline-none focus:border-indigo-500">
+                    <button type="button" onclick="removeOption(${index}, ${optIdx})"
+                      class="text-slate-400 hover:text-rose-600 text-xs px-1" title="Hapus opsi">&times;</button>
+                  </div>`;
+              }).join('')}
+              <button type="button" onclick="addOption(${index})"
+                class="text-[11px] text-indigo-600 hover:underline font-medium mt-1">+ Tambah Opsi</button>
+            </div>`;
+
+        return `
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md">Soal #${index + 1}</span>
+              <div class="flex items-center gap-2">
+                <select onchange="changeQuestionType(${index}, this.value)"
+                  class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium">
+                  <option value="MC" ${q.type === 'MC' ? 'selected' : ''}>Pilihan Ganda</option>
+                  <option value="CHECKBOX" ${q.type === 'CHECKBOX' ? 'selected' : ''}>PG Kompleks</option>
+                  <option value="ESSAY" ${q.type === 'ESSAY' ? 'selected' : ''}>Uraian</option>
+                </select>
+                <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-2 py-1">
+                  <span class="text-[11px] text-slate-500">Poin:</span>
+                  <input type="number" min="0" value="${q.points}"
+                    onchange="updateQuestionPoints(${index}, this.value)"
+                    class="w-12 text-xs font-semibold text-right focus:outline-none">
+                </div>
+                <button type="button" onclick="deleteQuestion(${index})"
+                  class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold">Hapus</button>
+              </div>
+            </div>
+
+            <textarea rows="2" onchange="updateQuestionText(${index}, this.value)"
+              class="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">${escapeHtml(q.question)}</textarea>
+
+            ${optionsHtml}
+          </div>`;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function updateQuestionText(idx, val) {
+      questionsState[idx].question = val.trim();
+    }
+
+    function updateQuestionPoints(idx, val) {
+      questionsState[idx].points = Number(val) >= 0 ? Number(val) : 0;
+      updateSummaryBadges();
+    }
+
+    function changeQuestionType(idx, newType) {
+      questionsState[idx].type = newType;
+      if (newType !== 'ESSAY' && questionsState[idx].options.length === 0) {
+        questionsState[idx].options = ['Opsi A', 'Opsi B', 'Opsi C', 'Opsi D'];
+        questionsState[idx].correct = ['Opsi A'];
+      }
+      renderQuestions();
+    }
+
+    function toggleCorrectOption(qIdx, optIdx) {
+      const q = questionsState[qIdx];
+      const optText = q.options[optIdx];
+      if (q.type === 'CHECKBOX') {
+        if (q.correct.includes(optText)) {
+          q.correct = q.correct.filter(c => c !== optText);
+        } else {
+          q.correct.push(optText);
+        }
+      } else {
+        q.correct = [optText];
+      }
+      renderQuestions();
+    }
+
+    function updateOptionText(qIdx, optIdx, newText) {
+      const q = questionsState[qIdx];
+      const oldText = q.options[optIdx];
+      const clean = newText.trim();
+      q.options[optIdx] = clean;
+      q.correct = q.correct.map(c => (c === oldText ? clean : c));
+      renderQuestions();
+    }
+
+    function addOption(qIdx) {
+      const nextNum = questionsState[qIdx].options.length + 1;
+      questionsState[qIdx].options.push('Opsi ' + nextNum);
+      renderQuestions();
+    }
+
+    function removeOption(qIdx, optIdx) {
+      const removed = questionsState[qIdx].options.splice(optIdx, 1)[0];
+      questionsState[qIdx].correct = questionsState[qIdx].correct.filter(c => c !== removed);
+      renderQuestions();
+    }
+
+    function updateEssayKey(qIdx, val) {
+      questionsState[qIdx].correct = val.trim() ? [val.trim()] : [];
+    }
+
+    function deleteQuestion(idx) {
+      questionsState.splice(idx, 1);
+      renderQuestions();
+    }
+
+    function addEmptyQuestion() {
+      questionsState.push({
+        id: 'q_' + Date.now(),
+        type: 'MC',
+        question: 'Tuliskan pertanyaan baru di sini...',
+        options: ['Opsi A', 'Opsi B', 'Opsi C', 'Opsi D'],
+        correct: ['Opsi A'],
+        points: 10
+      });
+      renderQuestions();
+    }
+
+    function clearAllQuestions() {
+      questionsState = [];
+      renderQuestions();
+    }
+
+    function exportToGoogleForm() {
+      if (questionsState.length === 0) {
+        showToast('Daftar soal masih kosong. Tambahkan soal terlebih dahulu.', 'error');
+        return;
+      }
+
+      const payload = {
+        title: document.getElementById('formTitle').value.trim(),
+        description: document.getElementById('formDesc').value.trim(),
+        collectIdentity: document.getElementById('optCollectIdentity').checked,
+        shuffleQuestions: document.getElementById('optShuffle').checked,
+        questions: questionsState
+      };
+
+      setButtonLoading('btnBuildForm', true, 'Generate Google Form Sekarang', 'Membuat Google Form...');
+      document.getElementById('resultBox').classList.add('hidden');
+
+      google.script.run
+        .withSuccessHandler((res) => {
+          setButtonLoading('btnBuildForm', false, 'Generate Google Form Sekarang', '');
+          document.getElementById('resultSummary').textContent =
+            `Berhasil! ${res.questionCount} soal (Total ${res.totalPoints} poin) telah dibuat ke Google Form.`;
+          document.getElementById('linkEditForm').href = res.editUrl;
+          document.getElementById('linkPublicForm').href = res.publishedUrl;
+          document.getElementById('resultBox').classList.remove('hidden');
+          showToast('Google Form berhasil dibuat!', 'success');
+        })
+        .withFailureHandler((err) => {
+          setButtonLoading('btnBuildForm', false, 'Generate Google Form Sekarang', '');
+          showToast('Gagal membuat Form: ' + err.message, 'error');
+        })
+        .createGoogleFormQuiz(payload);
+    }
+  </script>
+</body>
+</html>
